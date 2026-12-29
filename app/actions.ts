@@ -5,7 +5,7 @@ import { checkPassword, endSession, isConfigured, members, requireUser, startSes
 import { guessCategory, isCategory, rulePhrase } from "@/lib/categories";
 import { isTime, nowVN, parseDay, todayVN } from "@/lib/date";
 import { db } from "@/lib/db";
-import { saveEntry } from "@/lib/expenses";
+import { describeNotice, saveEntry } from "@/lib/expenses";
 import { MAX_AMOUNT } from "@/lib/parse";
 
 const MAX_FAILURES = 20;
@@ -38,11 +38,18 @@ export async function logout() {
   redirect("/login");
 }
 
-export async function addExpenses(text: string, day: string, time: string): Promise<string | null> {
+export async function addExpenses(text: string, day: string, time: string, noticeId: string | null): Promise<string | null> {
   const paidBy = await requireUser();
   const spentOn = parseDay(day);
   if (!spentOn) return "Ngày chưa đúng.";
   if (time && !isTime(time)) return "Giờ chưa đúng.";
+  if (noticeId) {
+    const handled = await describeNotice(noticeId, text);
+    if (handled) {
+      revalidatePath("/", "layout");
+      return handled.error;
+    }
+  }
   const result = await saveEntry(text, paidBy, spentOn, time || (day === todayVN() ? nowVN() : null));
   if (!result.ok) return result.error;
   revalidatePath("/", "layout");

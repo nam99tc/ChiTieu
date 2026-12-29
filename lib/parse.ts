@@ -42,7 +42,9 @@ export function parseEntry(text: string): ParseResult {
   const errors: string[] = [];
   // A comma between two digits is a decimal or grouping mark, not a separator.
   const parts = text.normalize("NFC").split(/[\n;]|,(?!\d)|(?<!\d),/);
-  for (const part of parts.map((p) => p.trim()).filter(Boolean)) {
+  // "100 000" is one number.
+  const joined = parts.map((p) => p.trim().replace(/(?<![\d.,])\d{1,3}(?: 000)+(?!\d)/g, (n) => n.replaceAll(" ", "")));
+  for (const part of joined.filter(Boolean)) {
     const match = findAmount(part);
     if (!match || !(match.amount > 0 && match.amount <= MAX_AMOUNT)) {
       errors.push(part);
@@ -66,15 +68,33 @@ export function parseBankAmount(value: unknown): number | null {
 
 export type BankNotice = { kind: "out"; amount: number } | { kind: "in" } | { kind: "unknown" };
 
-const MONEY = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{2})?\s*(?:VND|VNĐ|đồng|đ|₫)(?!\p{L})`;
-const SIGNED = new RegExp(String.raw`(?<![\d\p{L}])([+\-−–])\s*${MONEY}`, "iu");
-const SPENT = new RegExp(String.raw`(?:ghi nợ|bị trừ|đã trừ|trừ|chuyển đi|đã chuyển|thanh toán)[^\d+\-]{0,40}${MONEY}`, "iu");
+const NUMBER = String.raw`\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?(?!\d)|\d+(?!\d)`;
+const CURRENCY = String.raw`(?:VNĐ|VND|đồng|đ|₫)(?!\p{L})`;
+const MONEY = String.raw`(?:${CURRENCY}\s*(${NUMBER})|(${NUMBER})\s*${CURRENCY})`;
+const BALANCE = new RegExp(String.raw`(?<!\p{L})(?:số dư|so du|SD|SDC)(?:\s(?:cuối|còn|hiện tại|khả dụng|mới|là|TK|tài khoản))*\s*[:=]?\s*[+-]?${MONEY}`, "giu");
+const BARE_BALANCE = /(?<!\p{L})(?:số dư|so du|SD|SDC)(?:\s(?:cuối|còn|hiện tại|khả dụng|mới|là))*\s*[:=]?\s*\d{1,3}(?:[.,]\d{3})+/giu;
+const SIGNED = new RegExp(String.raw`(?<![\d\p{L}])([+\-−–])\s*(?:${MONEY}|(\d{1,3}(?:[.,]\d{3})+)(?!\d))`, "gu");
+const NOT_A_PAYMENT = /(?<!\p{L})(?:OTP|mã xác thực|ưu đãi|khuyến m[ãạ]i|voucher|quà tặng|nhắc nợ|đến hạn)(?!\p{L})/iu;
+const INCOMING = /(?<!\p{L})(?:(?<!xác )nhận|hoàn tiền|hoàn trả|ghi có|cộng tiền|được cộng)(?!\p{L})/iu;
+const OUTGOING = /(?<!\p{L})(?:ghi nợ|trừ|chuyển|thanh toán|rút tiền)(?!\p{L})/iu;
 
-/** Finds the money leaving the account; the balance in the same message must not count. */
+/**
+ * Finds the money leaving the account. Banks word this differently, so anything ambiguous
+ * is "unknown": a missing entry is easier to notice than a wrong amount.
+ */
 export function parseBankNotice(text: string): BankNotice {
-  const clean = text.normalize("NFC");
-  const signed = clean.match(SIGNED);
-  if (signed?.[1] === "+") return { kind: "in" };
-  const amount = parseBankAmount(signed?.[2] ?? clean.match(SPENT)?.[1]);
-  return amount ? { kind: "out", amount } : { kind: "unknown" };
+  const clean = text.normalize("NFC").replace(BALANCE, " ").replace(BARE_BALANCE, " ");
+  const signed = [...clean.matchAll(SIGNED)];
+  if (signed.length) {
+    const amounts = new Set(signed.map((m) => `${m[1] === "+" ? "+" : "-"}${parseBankAmount(m[2] ?? m[3] ?? m[4])}`));
+    if (amounts.size > 1) return { kind: "unknown" };
+    if (signed[0][1] === "+") return { kind: "in" };
+    const amount = parseBankAmount(signed[0][2] ?? signed[0][3] ?? signed[0][4]);
+    return amount ? { kind: "out", amount } : { kind: "unknown" };
+  }
+  if (NOT_A_PAYMENT.test(clean)) return { kind: "unknown" };
+  if (INCOMING.test(clean)) return { kind: "in" };
+  const amounts = new Set([...clean.matchAll(new RegExp(MONEY, "gu"))].map((m) => parseBankAmount(m[1] ?? m[2])));
+  const [amount] = amounts;
+  return amounts.size === 1 && amount && OUTGOING.test(clean) ? { kind: "out", amount } : { kind: "unknown" };
 }

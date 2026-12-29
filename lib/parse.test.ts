@@ -58,14 +58,40 @@ describe("parseBankNotice", () => {
     ["(TPBank): 29/12/26;12:28 TK: xx01 PS:-230.000VND SD: 5.230.000VND ND: an trua", 230_000],
     ["TK 03xx88|GD: -35,000VND 29/12/26 12:28|SD: 1,234,567VND|ND: cafe", 35_000],
     ["Số dư cuối: 9,000,000 VND. Số tiền GD: -1,250,000 VND", 1_250_000],
+    ["Số dư TK 0123 thay đổi -230,000 VND. Số dư: 5,000,000 VND", 230_000],
+    ["TK 0123: 230,000 VND đã được chuyển đi. SD 5,000,000 VND", 230_000],
+    ["Tài khoản 0123456789 -230.000 VND lúc 12:28 29-12-2026. SD: 5.000.000 VND", 230_000],
+    ["TK 0123 GD: -230,000 29/12/26 SD: 5,000,000", 230_000],
+    ["Số tiền: 230.000 VND. Loại: Ghi nợ. Số dư: 5.000.000 VND", 230_000],
+    ["SD: 5.000.000 VND. Thanh toán QR 230.000 VND thành công", 230_000],
+    ["GD: -VND 230,000. SD: VND 5,000,000", 230_000],
+    ["TK 01 -50,000.00 VND. ND: nhận tiền ship", 50_000],
     ["Tài khoản của bạn bị trừ 50.000đ lúc 12:28. Số dư 900.000đ", 50_000],
   ])("%s", (text, amount) => expect(parseBankNotice(text)).toEqual({ kind: "out", amount }));
 
   it("ignores incoming money and messages without an amount", () => {
     expect(parseBankNotice("PS:+500.000VND SD: 5.730.000VND").kind).toBe("in");
+    expect(parseBankNotice("Bạn đã nhận 230.000 VND từ NGUYEN VAN A. Số dư 5.000.000 VND").kind).toBe("in");
+    expect(parseBankNotice("Hoàn tiền giao dịch thanh toán 50.000 VND").kind).toBe("in");
     expect(parseBankNotice("Bạn có giao dịch mới").kind).toBe("unknown");
     expect(parseBankNotice("Số dư: 5.730.000VND").kind).toBe("unknown");
   });
+
+  it.each([
+    "Bạn bị trừ tiền. Số dư 5.000.000đ",
+    "Giao dịch thanh toán thành công, số dư còn 5.000.000đ",
+    "Ưu đãi giảm 50.000đ khi thanh toán",
+    "Mã OTP 123456 để chuyển 230.000 VND",
+    "Chuyển 230.000 VND, phí 1.100 VND",
+  ])("does not guess: %s", (text) => {
+    expect(parseBankNotice(text).kind).toBe("unknown");
+  });
+});
+
+describe("ways to write 100 thousand", () => {
+  it.each(["100k", "100K", "100000", "100.000", "100,000", "100 000", "100.000đ", "100", "100 nghìn", "0.1tr", "một trăm nghìn"])(
+    "%s", (written) => expect(parseEntry(`caphe ${written}`).items).toEqual([{ note: "caphe", amount: 100_000 }]),
+  );
 });
 
 describe("guessCategory", () => {

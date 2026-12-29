@@ -4,7 +4,6 @@ import { CATEGORIES } from "@/lib/categories";
 import { dayKey, shiftMonth, todayVN } from "@/lib/date";
 import { db } from "@/lib/db";
 import { newestFirst, toRow } from "@/lib/expenses";
-import { parseBankAmount } from "@/lib/parse";
 import { logout } from "./actions";
 import ExpenseRow from "./expense-row";
 import KeepFresh from "./keep-fresh";
@@ -12,10 +11,9 @@ import QuickAdd from "./quick-add";
 
 const vnd = (n: number) => `${n.toLocaleString("vi-VN")}đ`;
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[]; tien?: string | string[] }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ m?: string | string[] }> }) {
   const user = await requireUser();
-  const { m, tien } = await searchParams;
-  const amount = parseBankAmount(tien);
+  const { m } = await searchParams;
   const today = todayVN();
   const month = typeof m === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(m) ? m : today.slice(0, 7);
 
@@ -27,6 +25,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
     db.expense.findMany({ where: { category: null }, orderBy: newestFirst }),
     db.categoryRule.findMany(),
   ]);
+  const notice = unclear
+    .filter((e) => e.noticeHash && !e.note && e.paidBy === user)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  const others = unclear.filter((e) => e !== notice);
   const sum = (rows: typeof expenses) => rows.reduce((t, e) => t + e.amount, 0);
   const total = sum(expenses);
   const groups = [...CATEGORIES, { id: null, label: "Chưa rõ", color: "#a8ada6" }]
@@ -43,14 +45,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
         <form action={logout}><button className="link">{user} · Thoát</button></form>
       </header>
 
-      {unclear.length > 0 && (
+      <QuickAdd key={today} today={today} rules={rules} notice={notice ? toRow(notice) : null} />
+
+      {others.length > 0 && (
         <section className="unclear">
-          <h2>Còn {unclear.length} khoản chưa rõ</h2>
-          <ul>{unclear.map((e, i) => <ExpenseRow key={e.id} row={toRow(e)} startOpen={i === 0 && !e.note} />)}</ul>
+          <h2>Còn {others.length} khoản chưa rõ</h2>
+          <ul>{others.map((e) => <ExpenseRow key={e.id} row={toRow(e)} />)}</ul>
         </section>
       )}
-
-      <QuickAdd key={`${today}-${amount}`} today={today} rules={rules} amount={amount} />
 
       <Link className="tip" href={`/bao-cao?ky=${month}`}>Xem báo cáo tháng, năm</Link>
       <Link className="tip" href="/iphone">Tự mở sổ khi đóng app ngân hàng: cài cho iPhone</Link>

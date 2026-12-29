@@ -86,4 +86,3 @@ header a { white-space: nowrap; }
 .hint b { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .donut circle { transition: none; } }
 main details > summary { cursor: pointer; min-height: 44px; }
-.add [aria-pressed=true], .expense form [aria-pressed=true] { border-color: var(--bad); color: var(--bad); }

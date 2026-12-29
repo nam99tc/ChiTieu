@@ -11,7 +11,7 @@ export default async function IphonePage() {
     <>
       <header><h1>Cài cho iPhone của {user}</h1><Link href="/">Về sổ</Link></header>
       <h2>iOS 27 trở lên: tự có số tiền</h2>
-      <p>Ngân hàng báo trừ tiền là sổ tự ghi số tiền, chỉ còn điền mua gì.</p>
+      <p>Ngân hàng báo trừ tiền là số tiền có sẵn trong ô ghi, chỉ còn điền mua gì.</p>
       <ol className="steps">
         <li>Mở app <b>Phím tắt</b>, bấm <b>+</b>, vào mục <b>Tự động hoá</b>, chọn <b>Thông báo</b>, rồi chọn app ngân hàng.</li>
         <li>Thêm <b>Lấy nội dung của URL</b>:<code>{proto}://{host}/api/bank</code></li>

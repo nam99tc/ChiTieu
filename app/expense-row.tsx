@@ -1,17 +1,15 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { CATEGORIES } from "@/lib/categories";
 import { formatWhen } from "@/lib/date";
-import Mic from "./mic";
 import { deleteExpense, updateExpense } from "./actions";
 
 export type Row = { id: string; note: string; amount: number; category: string | null; paidBy: string; day: string; time: string | null };
 
-export default function ExpenseRow({ row, startOpen = false }: { row: Row; startOpen?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
+export default function ExpenseRow({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const noteInput = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const cat = CATEGORIES.find((c) => c.id === row.category);
 
@@ -49,10 +47,7 @@ export default function ExpenseRow({ row, startOpen = false }: { row: Row; start
       </button>
       {open && (
         <form onSubmit={(e) => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
-          <label className="field">{row.note ? "Ghi chú" : "Mua gì thế?"}<input ref={noteInput} name="note" defaultValue={row.note} maxLength={500} /></label>
-          <Mic onKeyboard={() => noteInput.current?.focus()} onText={(said) => {
-            if (noteInput.current) noteInput.current.value = `${noteInput.current.value.trimEnd()} ${said}`.trim();
-          }} />
+          <label className="field">{row.note ? "Ghi chú" : "Mua gì thế?"}<input name="note" defaultValue={row.note} maxLength={500} /></label>
           <label className="field">Nhóm
             <select name="category" defaultValue={row.category ?? ""}>
               <option value="">Tự xếp theo ghi chú</option>
