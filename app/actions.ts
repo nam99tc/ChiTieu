@@ -1,19 +1,30 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { checkPassword, endSession, members, requireUser, startSession } from "@/lib/auth";
+import { checkPassword, endSession, isConfigured, members, requireUser, startSession } from "@/lib/auth";
 import { isCategory, rulePhrase } from "@/lib/categories";
 import { isTime, nowVN, parseDay, todayVN } from "@/lib/date";
 import { db } from "@/lib/db";
 import { saveEntry } from "@/lib/expenses";
 import { MAX_AMOUNT } from "@/lib/parse";
 
+const MAX_FAILURES = 20;
+
 export async function login(_: string, form: FormData): Promise<string> {
+  if (!isConfigured()) return "Web thiếu APP_PASSWORD, hoặc SESSION_SECRET chưa đủ 32 ký tự.";
   const user = String(form.get("user") ?? "");
+
+  // Recorded before checking, so parallel guesses cannot slip past the limit.
+  const attempt = await db.loginFailure.create({ data: {} });
+  const recent = await db.loginFailure.count({ where: { at: { gte: new Date(Date.now() - 864e5) } } });
+  if (recent > MAX_FAILURES) {
+    await db.loginFailure.deleteMany({ where: { id: attempt.id } });
+    return "Nhập sai quá nhiều lần, thử lại sau 24 giờ nhé.";
+  }
   if (!members().includes(user) || !checkPassword(String(form.get("password") ?? ""))) {
-    await new Promise((r) => setTimeout(r, 1000));
     return "Sai mật khẩu, thử lại nhé.";
   }
+  await db.loginFailure.deleteMany();
   await startSession(user);
   redirect("/");
 }

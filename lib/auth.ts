@@ -22,9 +22,12 @@ const same = (a: string, b: string) => {
 
 // The password is part of the key, so changing it signs everyone out.
 const sign = (body: string) =>
-  createHmac("sha256", env("SESSION_SECRET", 32) + env("APP_PASSWORD", 12)).update(body).digest("hex");
+  createHmac("sha256", env("SESSION_SECRET", 32) + env("APP_PASSWORD", 1)).update(body).digest("hex");
 
-export const checkPassword = (input: string) => same(input, env("APP_PASSWORD", 12));
+export const isConfigured = () =>
+  Boolean(process.env.APP_PASSWORD) && (process.env.SESSION_SECRET ?? "").length >= 32;
+
+export const checkPassword = (input: string) => same(input, env("APP_PASSWORD", 1));
 
 export async function startSession(user: string) {
   const body = Buffer.from(JSON.stringify({ user, exp: Date.now() + DAYS * 864e5 })).toString("base64url");

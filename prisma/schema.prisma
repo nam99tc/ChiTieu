@@ -23,6 +23,13 @@ model Expense {
   @@index([spentOn])
 }
 
+model LoginFailure {
+  id String   @id @default(cuid())
+  at DateTime @default(now())
+
+  @@index([at])
+}
+
 model CategoryRule {
   phrase   String @id
   category String
