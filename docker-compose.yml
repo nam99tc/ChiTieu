@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chitieu
+      POSTGRES_PASSWORD: chitieu
+      POSTGRES_DB: chitieu
+    ports: ["127.0.0.1:5544:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+volumes:
+  db:
