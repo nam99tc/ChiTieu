@@ -21,7 +21,11 @@ export async function login(_: string, form: FormData): Promise<string> {
     await db.loginFailure.deleteMany({ where: { id: attempt.id } });
     return "Nhập sai quá nhiều lần, thử lại sau 24 giờ nhé.";
   }
-  if (!members().includes(user) || !checkPassword(String(form.get("password") ?? ""))) {
+  if (!members().includes(user)) return "Tên không khớp, tải lại trang rồi thử lại nhé.";
+  const password = String(form.get("password") ?? "");
+  if (!checkPassword(password)) {
+    // Lengths only, to spot a wrong value in the hosting settings without logging it.
+    console.warn(`Login failed: typed ${password.trim().length} characters, APP_PASSWORD has ${process.env.APP_PASSWORD?.trim().length}`);
     return "Sai mật khẩu, thử lại nhé.";
   }
   await db.loginFailure.deleteMany();

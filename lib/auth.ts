@@ -27,7 +27,8 @@ const sign = (body: string) =>
 export const isConfigured = () =>
   Boolean(process.env.APP_PASSWORD) && (process.env.SESSION_SECRET ?? "").length >= 32;
 
-export const checkPassword = (input: string) => same(input, env("APP_PASSWORD", 1));
+// Stray spaces or line breaks are easy to paste into a hosting dashboard.
+export const checkPassword = (input: string) => same(input.trim(), env("APP_PASSWORD", 1).trim());
 
 export async function startSession(user: string) {
   const body = Buffer.from(JSON.stringify({ user, exp: Date.now() + DAYS * 864e5 })).toString("base64url");
