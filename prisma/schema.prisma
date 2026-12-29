@@ -19,8 +19,11 @@ model Expense {
   // Vietnam local time as HH:mm; null when unknown
   spentTime String?
   createdAt DateTime @default(now())
+  // Hash of the bank notification this came from
+  noticeHash String?
 
   @@index([spentOn])
+  @@index([noticeHash])
 }
 
 model LoginFailure {

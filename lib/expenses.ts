@@ -1,8 +1,9 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { Expense } from "@prisma/client";
 import type { Row } from "@/app/expense-row";
 import { guessCategory } from "./categories";
-import { dayKey } from "./date";
+import { dayKey, nowVN, parseDay, todayVN } from "./date";
 import { db } from "./db";
 import { parseEntry } from "./parse";
 
@@ -28,3 +29,14 @@ export const newestFirst = [
 export const toRow = (e: Expense): Row => ({
   id: e.id, note: e.note, amount: e.amount, category: e.category, paidBy: e.paidBy, day: dayKey(e.spentOn), time: e.spentTime,
 });
+
+/** Two phones may report the same transfer, or one phone may report it twice. */
+export async function saveFromNotice(text: string, amount: number, paidBy: string): Promise<boolean> {
+  const noticeHash = createHash("sha256").update(text.replace(/\s+/g, " ").trim()).digest("hex");
+  const since = new Date(Date.now() - 10 * 60_000);
+  if (await db.expense.findFirst({ where: { noticeHash, createdAt: { gte: since } } })) return false;
+  await db.expense.create({
+    data: { amount, note: "", category: null, paidBy, spentOn: parseDay(todayVN())!, spentTime: nowVN(), noticeHash },
+  });
+  return true;
+}

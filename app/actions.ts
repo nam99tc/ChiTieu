@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkPassword, endSession, isConfigured, members, requireUser, startSession } from "@/lib/auth";
-import { isCategory, rulePhrase } from "@/lib/categories";
+import { guessCategory, isCategory, rulePhrase } from "@/lib/categories";
 import { isTime, nowVN, parseDay, todayVN } from "@/lib/date";
 import { db } from "@/lib/db";
 import { saveEntry } from "@/lib/expenses";
@@ -56,7 +56,7 @@ export async function updateExpense(
   await requireUser();
   const spentOn = parseDay(input.day);
   const note = input.note.trim().slice(0, 500);
-  const category = input.category || null;
+  const category = input.category || guessCategory(note, await db.categoryRule.findMany());
   if (!spentOn) return "Ngày chưa đúng.";
   if (input.time && !isTime(input.time)) return "Giờ chưa đúng.";
   if (!Number.isInteger(input.amount) || input.amount <= 0 || input.amount > MAX_AMOUNT) return "Số tiền chưa đúng.";
@@ -67,7 +67,7 @@ export async function updateExpense(
   await db.expense.update({ where: { id }, data: { note, amount: input.amount, spentOn, spentTime: input.time || null, category } });
 
   const phrase = rulePhrase(note);
-  if (category && phrase && category !== before.category) {
+  if (input.category && category && phrase && category !== before.category) {
     await db.categoryRule.upsert({ where: { phrase }, create: { phrase, category }, update: { category } });
   }
   revalidatePath("/", "layout");

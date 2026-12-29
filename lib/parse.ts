@@ -55,3 +55,26 @@ export function parseEntry(text: string): ParseResult {
   }
   return { items, errors };
 }
+
+/** Reads an amount copied from a banking screen, such as "230,000 VND" or "1.250.000". */
+export function parseBankAmount(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const digits = value.replace(/[.,]\d{2}(?!\d)/, "").replace(/\D/g, "");
+  const amount = Number(digits);
+  return digits && amount > 0 && amount <= MAX_AMOUNT ? amount : null;
+}
+
+export type BankNotice = { kind: "out"; amount: number } | { kind: "in" } | { kind: "unknown" };
+
+const MONEY = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{2})?\s*(?:VND|VNĐ|đồng|đ|₫)(?!\p{L})`;
+const SIGNED = new RegExp(String.raw`(?<![\d\p{L}])([+\-−–])\s*${MONEY}`, "iu");
+const SPENT = new RegExp(String.raw`(?:ghi nợ|bị trừ|đã trừ|trừ|chuyển đi|đã chuyển|thanh toán)[^\d+\-]{0,40}${MONEY}`, "iu");
+
+/** Finds the money leaving the account; the balance in the same message must not count. */
+export function parseBankNotice(text: string): BankNotice {
+  const clean = text.normalize("NFC");
+  const signed = clean.match(SIGNED);
+  if (signed?.[1] === "+") return { kind: "in" };
+  const amount = parseBankAmount(signed?.[2] ?? clean.match(SPENT)?.[1]);
+  return amount ? { kind: "out", amount } : { kind: "unknown" };
+}

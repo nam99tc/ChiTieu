@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEntry } from "./parse";
+import { parseBankAmount, parseBankNotice, parseEntry } from "./parse";
 import { guessCategory, rulePhrase } from "./categories";
 
 describe("parseEntry", () => {
@@ -38,6 +38,33 @@ describe("parseEntry", () => {
 
   it("rejects zero and oversized amounts", () => {
     expect(parseEntry("a 0k, b 9999tr").errors).toHaveLength(2);
+  });
+});
+
+describe("parseBankAmount", () => {
+  it.each([
+    ["230,000 VND", 230_000], ["1.250.000", 1_250_000], ["-50,000.00 VND", 50_000], ["230000", 230_000],
+    ["", null], ["abc", null], [undefined, null], ["99999999999999", null],
+  ])("%s", (value, amount) => expect(parseBankAmount(value)).toBe(amount));
+
+  it("leaves room for the note after a filled-in amount", () => {
+    expect(parseEntry("230.000đ đi bigC").items).toEqual([{ note: "đi bigC", amount: 230_000 }]);
+  });
+});
+
+// Made-up messages in common layouts; replace with real samples when available.
+describe("parseBankNotice", () => {
+  it.each([
+    ["(TPBank): 29/12/26;12:28 TK: xx01 PS:-230.000VND SD: 5.230.000VND ND: an trua", 230_000],
+    ["TK 03xx88|GD: -35,000VND 29/12/26 12:28|SD: 1,234,567VND|ND: cafe", 35_000],
+    ["Số dư cuối: 9,000,000 VND. Số tiền GD: -1,250,000 VND", 1_250_000],
+    ["Tài khoản của bạn bị trừ 50.000đ lúc 12:28. Số dư 900.000đ", 50_000],
+  ])("%s", (text, amount) => expect(parseBankNotice(text)).toEqual({ kind: "out", amount }));
+
+  it("ignores incoming money and messages without an amount", () => {
+    expect(parseBankNotice("PS:+500.000VND SD: 5.730.000VND").kind).toBe("in");
+    expect(parseBankNotice("Bạn có giao dịch mới").kind).toBe("unknown");
+    expect(parseBankNotice("Số dư: 5.730.000VND").kind).toBe("unknown");
   });
 });
 

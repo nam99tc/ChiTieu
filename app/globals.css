@@ -4,7 +4,7 @@
   --c-food: #338ced; --c-market: #e76624; --c-home: #00a888; --c-kids: #d28e05; --c-transport: #e24d8b; --c-family: #0aac23; --c-health: #9887ef; --c-other: #7d8580; } }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
-main { max-width: 560px; margin: auto; padding: 16px 16px 48px; display: grid; gap: 24px; }
+main { max-width: 560px; margin: auto; padding: 16px 16px 96px; display: grid; gap: 24px; }
 main > *, .row > * { min-width: 0; }
 header, nav, h3 { display: flex; justify-content: space-between; align-items: center; }
 h1 { font-size: 22px; } h2 { font-size: 17px; }
@@ -21,10 +21,14 @@ button:disabled { opacity: .5; cursor: default; }
 .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 .danger, .error { color: var(--bad); }
 .link { border: 0; padding: 0; color: var(--muted); }
-.field { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 14px; color: var(--muted); }
 .field > * { color: var(--ink); font-size: 16px; }
 .hint { color: var(--muted); font-size: 14px; }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.row.when { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+/* iOS gives date and time inputs a fixed native width that ignores the grid. */
+input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; padding-inline: 8px; }
+input::-webkit-date-and-time-value { text-align: left; }
 .add, .login, .unclear { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .add, .login { display: grid; gap: 12px; }
 .login { margin-top: 12vh; }
@@ -81,3 +85,5 @@ header a { white-space: nowrap; }
 .days em { font-style: normal; font-size: 12px; height: 18px; display: flex; justify-content: center; overflow: visible; }
 .hint b { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .donut circle { transition: none; } }
+main details > summary { cursor: pointer; min-height: 44px; }
+.add [aria-pressed=true], .expense form [aria-pressed=true] { border-color: var(--bad); color: var(--bad); }
